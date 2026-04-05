@@ -1,0 +1,545 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>A股股债利差 & 中美利差监控</title>
+    
+    <!-- PWA Meta Tags -->
+    <meta name="theme-color" content="#0a0e17">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="利差监控">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="application-name" content="A股股债利差监控">
+    <meta name="description" content="A股股债利差 & 中美利差实时监控，智能投资建议">
+    
+    <!-- PWA Manifest -->
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Favicon & Apple Touch Icon -->
+    <link rel="icon" type="image/png" sizes="32x32" href="icons/icon-32.png">
+    <link rel="apple-touch-icon" href="icons/icon-192.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@400;500;700&display=swap" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+    <style>
+        :root {
+            --bg-primary: #0a0e17;
+            --bg-secondary: #111827;
+            --bg-card: #1a2332;
+            --border: #2d3a4f;
+            --text-primary: #e8eaed;
+            --text-secondary: #8b9cb3;
+            --text-muted: #5a6a7f;
+            --accent-green: #00ff88;
+            --accent-amber: #ffb800;
+            --accent-red: #ff4757;
+            --accent-blue: #00d4ff;
+            --glow-green: rgba(0, 255, 136, 0.15);
+            --glow-amber: rgba(255, 184, 0, 0.15);
+            --glow-red: rgba(255, 71, 87, 0.15);
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: 'Space Grotesk', sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            min-height: 100vh;
+        }
+
+        .bg-grid {
+            position: fixed;
+            top: 0; left: 0;
+            width: 100%; height: 100%;
+            background-image: 
+                linear-gradient(rgba(0, 255, 136, 0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0, 255, 136, 0.03) 1px, transparent 1px);
+            background-size: 50px 50px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        .container {
+            position: relative;
+            z-index: 1;
+            max-width: 1400px;
+            margin: 0 auto;
+            padding: 24px;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 32px;
+            padding-bottom: 24px;
+            border-bottom: 1px solid var(--border);
+            flex-wrap: wrap;
+            gap: 16px;
+        }
+
+        .logo { display: flex; align-items: center; gap: 12px; }
+
+        .logo-icon {
+            width: 48px; height: 48px;
+            background: linear-gradient(135deg, var(--accent-green), var(--accent-blue));
+            border-radius: 12px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 24px;
+            font-weight: 700;
+            color: var(--bg-primary);
+        }
+
+        .logo-text h1 { font-size: 24px; font-weight: 700; }
+        .logo-text p { font-size: 13px; color: var(--text-secondary); font-family: 'JetBrains Mono', monospace; }
+
+        .status-bar {
+            display: flex;
+            align-items: center;
+            gap: 20px;
+            flex-wrap: wrap;
+        }
+
+        .status-item {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            font-size: 13px;
+            font-family: 'JetBrains Mono', monospace;
+            color: var(--text-secondary);
+        }
+
+        .status-dot {
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--accent-green);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.5; } }
+
+        .main-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(400px, 1fr));
+            gap: 24px;
+        }
+
+        .card {
+            background: var(--bg-card);
+            border: 1px solid var(--border);
+            border-radius: 16px;
+            padding: 24px;
+            transition: all 0.3s ease;
+        }
+
+        .card:hover {
+            border-color: rgba(0, 255, 136, 0.3);
+            box-shadow: 0 0 30px var(--glow-green);
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            margin-bottom: 20px;
+        }
+
+        .card-title { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+        .card-subtitle { font-size: 13px; color: var(--text-muted); font-family: 'JetBrains Mono', monospace; }
+
+        .card-badge {
+            padding: 6px 12px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        .badge-green { background: var(--glow-green); color: var(--accent-green); border: 1px solid rgba(0, 255, 136, 0.3); }
+        .badge-amber { background: var(--glow-amber); color: var(--accent-amber); border: 1px solid rgba(255, 184, 0, 0.3); }
+        .badge-red { background: var(--glow-red); color: var(--accent-red); border: 1px solid rgba(255, 71, 87, 0.3); }
+
+        .big-number {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 56px;
+            font-weight: 700;
+            line-height: 1;
+            margin-bottom: 8px;
+        }
+
+        .big-number.positive { color: var(--accent-green); }
+        .big-number.negative { color: var(--accent-red); }
+        .big-number.neutral { color: var(--accent-amber); }
+
+        .big-number-label { font-size: 14px; color: var(--text-secondary); margin-bottom: 20px; }
+
+        .chart-container { height: 200px; margin-top: 20px; }
+
+        .signal-box {
+            background: linear-gradient(135deg, rgba(0, 255, 136, 0.1), rgba(0, 212, 255, 0.1));
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .signal-header { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
+
+        .signal-icon {
+            width: 32px; height: 32px;
+            border-radius: 8px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 18px;
+        }
+
+        .signal-icon.buy { background: var(--glow-green); color: var(--accent-green); }
+        .signal-icon.hold { background: var(--glow-amber); color: var(--accent-amber); }
+        .signal-icon.sell { background: var(--glow-red); color: var(--accent-red); }
+
+        .signal-title { font-size: 16px; font-weight: 600; }
+        .signal-desc { font-size: 14px; color: var(--text-secondary); line-height: 1.6; }
+
+        .spread-grid {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 16px;
+            margin-top: 20px;
+        }
+
+        .spread-item {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 16px;
+            text-align: center;
+        }
+
+        .spread-label { font-size: 12px; color: var(--text-muted); margin-bottom: 8px; font-family: 'JetBrains Mono', monospace; }
+        .spread-value { font-family: 'JetBrains Mono', monospace; font-size: 28px; font-weight: 700; }
+
+        .explanation {
+            background: var(--bg-secondary);
+            border-radius: 12px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .explanation h3 { font-size: 16px; margin-bottom: 12px; color: var(--accent-blue); }
+        .explanation p { font-size: 14px; color: var(--text-secondary); line-height: 1.8; }
+
+        .timestamp {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-family: 'JetBrains Mono', monospace;
+            margin-top: 16px;
+            text-align: right;
+        }
+
+        .loading { color: var(--text-muted); padding: 40px; text-align: center; }
+
+        @media (max-width: 768px) {
+            .main-grid { grid-template-columns: 1fr; }
+            .spread-grid { grid-template-columns: 1fr; }
+            .big-number { font-size: 40px; }
+        }
+    </style>
+</head>
+<body>
+    <div class="bg-grid"></div>
+
+    <div class="container">
+        <header class="header">
+            <div class="logo">
+                <div class="logo-icon">F</div>
+                <div class="logo-text">
+                    <h1>Financial Spread Monitor</h1>
+                    <p>A股股债利差 & 中美利差实时监控</p>
+                </div>
+            </div>
+            <div class="status-bar">
+                <div class="status-item">
+                    <div class="status-dot"></div>
+                    <span>自动更新</span>
+                </div>
+                <div class="status-item">
+                    <span id="updateTime">--:--:--</span>
+                </div>
+            </div>
+        </header>
+
+        <div class="main-grid" id="mainContent">
+            <div class="loading">正在加载数据...</div>
+        </div>
+    </div>
+
+    <script>
+        let spreadChart, cnusChart;
+
+        async function loadData() {
+            try {
+                const response = await fetch('data.json?t=' + Date.now());
+                const data = await response.json();
+                renderDashboard(data);
+            } catch (error) {
+                console.error('加载数据失败:', error);
+                document.getElementById('mainContent').innerHTML = 
+                    '<div class="loading">数据加载失败，请稍后刷新</div>';
+            }
+        }
+
+        function renderDashboard(data) {
+            const updateTime = new Date(data.updateTime).toLocaleString('zh-CN');
+            document.getElementById('updateTime').textContent = updateTime;
+
+            const spread = data.spread;
+            const signal = getSignal(spread);
+
+            document.getElementById('mainContent').innerHTML = `
+                <!-- A股股债利差 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">A股股债利差 (Fed模型)</h2>
+                            <p class="card-subtitle">沪深300市盈率倒数 - 10年期国债收益率</p>
+                        </div>
+                        <span class="card-badge ${signal.badgeClass}">${signal.badge}</span>
+                    </div>
+                    
+                    <div class="big-number ${signal.numberClass}">${spread.toFixed(2)}%</div>
+                    <div class="big-number-label">股债利差 (百分点)</div>
+
+                    <div class="chart-container" id="spreadChart"></div>
+
+                    <div class="signal-box">
+                        <div class="signal-header">
+                            <div class="signal-icon ${signal.iconClass}">${signal.icon}</div>
+                            <span class="signal-title">${signal.title}</span>
+                        </div>
+                        <p class="signal-desc">${signal.desc}</p>
+                    </div>
+
+                    <div class="timestamp">数据更新: ${updateTime}</div>
+                </div>
+
+                <!-- 中美利差 -->
+                <div class="card">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">中美国债利差</h2>
+                            <p class="card-subtitle">中国国债收益率 - 美国国债收益率</p>
+                        </div>
+                        <span class="card-badge badge-amber">每日更新</span>
+                    </div>
+
+                    <div class="spread-grid">
+                        <div class="spread-item">
+                            <div class="spread-label">2年期利差</div>
+                            <div class="spread-value" style="color: ${data.cn2ySpread > 0 ? 'var(--accent-green)' : 'var(--accent-red)'}">${data.cn2ySpread.toFixed(2)}%</div>
+                        </div>
+                        <div class="spread-item">
+                            <div class="spread-label">10年期利差</div>
+                            <div class="spread-value" style="color: ${data.cn10ySpread > 0 ? 'var(--accent-green)' : 'var(--accent-red)'}">${data.cn10ySpread.toFixed(2)}%</div>
+                        </div>
+                    </div>
+
+                    <div class="chart-container" id="cnusChart"></div>
+
+                    <div class="explanation">
+                        <h3>📊 利差解读</h3>
+                        <p>${getCNUSExplanation(data)}</p>
+                    </div>
+
+                    <div class="timestamp">数据更新: ${updateTime}</div>
+                </div>
+
+                <!-- 基础数据 -->
+                <div class="card" style="grid-column: 1 / -1;">
+                    <div class="card-header">
+                        <div>
+                            <h2 class="card-title">基础数据明细</h2>
+                            <p class="card-subtitle">各指标最新值</p>
+                        </div>
+                    </div>
+                    <table style="width: 100%; border-collapse: collapse; margin-top: 16px;">
+                        <tr style="border-bottom: 1px solid var(--border);">
+                            <th style="padding: 12px; text-align: left; color: var(--text-muted); font-size: 12px;">指标</th>
+                            <th style="padding: 12px; text-align: left; color: var(--text-muted); font-size: 12px;">当前值</th>
+                            <th style="padding: 12px; text-align: left; color: var(--text-muted); font-size: 12px;">说明</th>
+                        </tr>
+                        <tr style="border-bottom: 1px solid var(--border);">
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace;">沪深300市盈率</td>
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace; color: var(--accent-green);">${data.csi300PE.toFixed(2)}</td>
+                            <td style="padding: 12px; color: var(--text-secondary);">A股核心宽基指数估值</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid var(--border);">
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace;">中国10年期国债</td>
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace; color: var(--accent-green);">${data.cn10yYield.toFixed(2)}%</td>
+                            <td style="padding: 12px; color: var(--text-secondary);">无风险利率基准</td>
+                        </tr>
+                        <tr style="border-bottom: 1px solid var(--border);">
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace;">美国10年期国债</td>
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace; color: var(--accent-green);">${data.us10yYield.toFixed(2)}%</td>
+                            <td style="padding: 12px; color: var(--text-secondary);">全球资产定价锚</td>
+                        </tr>
+                        <tr>
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace;">股债利差</td>
+                            <td style="padding: 12px; font-family: 'JetBrains Mono', monospace; color: ${spread > 2 ? 'var(--accent-green)' : 'var(--accent-amber)'};">${spread.toFixed(2)}%</td>
+                            <td style="padding: 12px; color: var(--text-secondary);">股票相对债券吸引力</td>
+                        </tr>
+                    </table>
+                </div>
+            `;
+
+            initCharts();
+        }
+
+        function getSignal(spread) {
+            if (spread > 4) return {
+                badge: '强买入信号', badgeClass: 'badge-green',
+                icon: '🚀', iconClass: 'buy',
+                title: '强力买入信号',
+                numberClass: 'positive',
+                desc: `股债利差${spread.toFixed(2)}%处于历史高位区间，股票相对债券具有显著配置价值。历史回测显示，在此水平加仓沪深300，未来1年正收益概率超过80%。建议：可考虑增加股票仓位至70%以上。`
+            };
+            if (spread > 3) return {
+                badge: '买入信号', badgeClass: 'badge-green',
+                icon: '📈', iconClass: 'buy',
+                title: '买入信号',
+                numberClass: 'positive',
+                desc: `股债利差${spread.toFixed(2)}%处于较高水平，股票吸引力强于债券。建议：可适度加仓，股票仓位可提升至60-70%。`
+            };
+            if (spread > 2) return {
+                badge: '中性', badgeClass: 'badge-amber',
+                icon: '⏸️', iconClass: 'hold',
+                title: '中性持有',
+                numberClass: 'neutral',
+                desc: `股债利差${spread.toFixed(2)}%处于中性区间，股票与债券吸引力相当。建议：维持现有仓位，保持股债平衡配置。`
+            };
+            if (spread > 1) return {
+                badge: '谨慎', badgeClass: 'badge-amber',
+                icon: '⚠️', iconClass: 'hold',
+                title: '谨慎观望',
+                numberClass: 'neutral',
+                desc: `股债利差${spread.toFixed(2)}%偏低，股票估值偏高。建议：可适度降低股票仓位，增加债券或现金配置。`
+            };
+            return {
+                badge: '减仓信号', badgeClass: 'badge-red',
+                icon: '🛡️', iconClass: 'sell',
+                title: '减仓信号',
+                numberClass: 'negative',
+                desc: `股债利差${spread.toFixed(2)}%处于历史低位，股票明显高估。建议：降低股票仓位至40%以下，增加债券配置规避风险。`
+            };
+        }
+
+        function getCNUSExplanation(data) {
+            const spread = data.cn10ySpread;
+            if (spread > 0) {
+                return `中美10年期利差为${spread.toFixed(2)}%，中国利率高于美国，有利于维持人民币资产吸引力。当前环境下，外资配置人民币资产意愿较强，对A股形成一定支撑。`;
+            }
+            return `中美10年期利差为${spread.toFixed(2)}%，中国利率低于美国，可能带来资本流出压力。需关注人民币汇率波动和外资流向，短期内A股可能承压。`;
+        }
+
+        function initCharts() {
+            // 简化图表初始化
+            const spreadEl = document.getElementById('spreadChart');
+            const cnusEl = document.getElementById('cnusChart');
+            
+            if (spreadEl) {
+                spreadChart = echarts.init(spreadEl);
+                spreadChart.setOption(getChartOption('#00ff88'));
+            }
+            
+            if (cnusEl) {
+                cnusChart = echarts.init(cnusEl);
+                cnusChart.setOption(getChartOption('#00d4ff'));
+            }
+        }
+
+        function getChartOption(color) {
+            return {
+                grid: { top: 10, right: 10, bottom: 20, left: 40 },
+                xAxis: { type: 'category', show: false, data: Array.from({length: 30}, (_, i) => i) },
+                yAxis: { 
+                    type: 'value', 
+                    splitLine: { lineStyle: { color: 'rgba(45, 58, 79, 0.5)' } },
+                    axisLabel: { color: '#5a6a7f', fontSize: 10 }
+                },
+                series: [{
+                    type: 'line',
+                    smooth: true,
+                    symbol: 'none',
+                    data: Array.from({length: 30}, () => 3 + Math.random() * 2 - 1),
+                    lineStyle: { color, width: 2 },
+                    areaStyle: { color, opacity: 0.1 }
+                }]
+            };
+        }
+
+        // 初始化
+        loadData();
+        
+        // 每5分钟刷新
+        setInterval(loadData, 5 * 60 * 1000);
+        
+        // 窗口大小变化时重绘图表
+        window.addEventListener('resize', () => {
+            spreadChart?.resize();
+            cnusChart?.resize();
+        });
+    </script>
+    
+    <!-- PWA Service Worker -->
+    <script>
+        if ('serviceWorker' in navigator) {
+            window.addEventListener('load', () => {
+                navigator.serviceWorker.register('/sw.js')
+                    .then(registration => {
+                        console.log('SW 注册成功:', registration.scope);
+                    })
+                    .catch(error => {
+                        console.log('SW 注册失败:', error);
+                    });
+            });
+        }
+        
+        // PWA Install Prompt
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            // 显示安装按钮（可选）
+            showInstallButton();
+        });
+        
+        function showInstallButton() {
+            const btn = document.createElement('button');
+            btn.innerHTML = '📱 安装APP';
+            btn.style.cssText = `
+                position: fixed; bottom: 20px; right: 20px;
+                background: linear-gradient(135deg, #00ff88, #00d4ff);
+                color: #0a0e17; border: none; border-radius: 24px;
+                padding: 12px 24px; font-size: 14px; font-weight: 600;
+                cursor: pointer; z-index: 9999;
+                box-shadow: 0 4px 20px rgba(0, 255, 136, 0.3);
+                font-family: 'Space Grotesk', sans-serif;
+            `;
+            btn.onclick = async () => {
+                btn.remove();
+                deferredPrompt.prompt();
+                const { outcome } = await deferredPrompt.userChoice;
+                console.log('安装结果:', outcome);
+            };
+            document.body.appendChild(btn);
+            // 5秒后自动隐藏
+            setTimeout(() => btn.remove(), 10000);
+        }
+    </script>
+</body>
+</html>

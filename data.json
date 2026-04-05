@@ -1,0 +1,12 @@
+{
+  "updateTime": "2026-04-04T12:00:00",
+  "csi300PE": 12.35,
+  "cn10yYield": 2.15,
+  "cn2yYield": 1.85,
+  "us10yYield": 4.25,
+  "us2yYield": 4.35,
+  "spread": 5.95,
+  "cn2ySpread": -2.5,
+  "cn10ySpread": -2.1,
+  "signal": "buy"
+}
